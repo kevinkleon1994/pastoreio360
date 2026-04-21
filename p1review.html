@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pastoreio 360</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #f4f7fb;
+      color: #1f2937;
+    }
+    header {
+      background: #0b2239;
+      color: white;
+      padding: 16px 20px;
+      font-size: 22px;
+      font-weight: bold;
+    }
+    .container {
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+    .menu {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+    .menu button {
+      background: #0b2239;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+    .menu button:hover {
+      background: #16385b;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      gap: 20px;
+    }
+    @media (max-width: 900px) {
+      .grid {
+        grid-template-columns: 1fr;
+      }
+    }
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+      margin-bottom: 16px;
+    }
+    h2, h3 {
+      margin-top: 0;
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 10px;
+      margin: 6px 0 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+      background: white;
+    }
+    textarea {
+      min-height: 90px;
+      resize: vertical;
+    }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 10px 14px;
+      cursor: pointer;
+    }
+    .primary {
+      background: #0b2239;
+      color: white;
+    }
+    .danger {
+      background: #dc2626;
+      color: white;
+    }
+    .secondary {
+      background: #e2e8f0;
+      color: #0f172a;
+    }
+    .muted {
+      color: #64748b;
+      font-size: 14px;
+    }
+    .row-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 12px;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stat {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+    }
+    .stat .label {
+      font-size: 14px;
+      color: #64748b;
+    }
+    .stat .value {
+      margin-top: 8px;
+      font-size: 28px;
+      font-weight: bold;
+    }
+    .tag {
+      display: inline-block;
+      font-size: 12px;
+      padding: 4px 8px;
+      border-radius: 999px;
+      background: #e0f2fe;
+      color: #075985;
+      margin-top: 8px;
+    }
+    .list-empty {
+      background: white;
+      border-radius: 12px;
+      padding: 16px;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.08);
+      color: #64748b;
+    }
+    .small {
+      font-size: 13px;
+    }
+    .divider {
+      height: 1px;
+      background: #e2e8f0;
+      margin: 14px 0;
+    }
+  </style>
+</head>
+<body>
+  <header>Pastoreio 360</header>
+  <div class="container" id="app"></div>
+
+  <script>
+    const STORAGE_KEY = "pastoreio360_db_v2";
+    const SESSION_KEY = "pastoreio360_session_v2";
+
+    let db = JSON.parse(localStorage.getItem(STORAGE_KEY)) || {
+      users: [
+        { email: "pastor@distrito.org", password: "123456" }
+      ],
+      igrejas: [
+        {
+          id: Date.now() + 1,
+          nome: "IASD Central",
+          cidade: "Castelo de Sonhos",
+          anciao: "Ancião Joel",
+          secretaria: "Maria Lopes"
+        }
+      ],
+      membros: [
+        {
+          id: Date.now() + 2,
+          nome: "Maria de Souza",
+          igrejaId: null,
+          telefone: "(93) 99999-0001",
+          funcao: "Diaconisa",
+          aniversario: "24/04"
+        }
+      ],
+      agendas: [],
+      reunioes: [],
+      visitacoes: [],
+      acoes: []
+    };
+
+    if (db.igrejas.length > 0 && db.membros.length > 0 && db.membros[0].igrejaId === null) {
+      db.membros[0].igrejaId = db.igrejas[0].id;
+      save();
+    }
+
+    const app = document.getElementById("app");
+
+    function save() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+    }
+
+    function currentUser() {
+      return localStorage.getItem(SESSION_KEY);
+    }
+
+    function logout() {
+      localStorage.removeItem(SESSION_KEY);
+      showLogin();
+    }
+
+    function igrejaNomeById(id) {
+      const igreja = db.igrejas.find(i => i.id == id);
+      return igreja ? igreja.nome : "Sem igreja";
+    }
+
+    function selectIgrejasOptions() {
+      return db.igrejas.map(i => `<option value="${i.id}">${i.nome}</option>`).join("");
+    }
+
+    function menu() {
+      return `
+        <div class="menu">
+          <button onclick="dashboard()">Painel</button>
+          <button onclick="abaIgrejas()">Igrejas</button>
+          <button onclick="abaMembros()">Membros</button>
+          <button onclick="abaAgendas()">Agendas</button>
+          <button onclick="abaReunioes()">Reuniões</button>
+          <button onclick="abaVisitacoes()">Visitação Pastoral</button>
+          <button onclick="abaAcoes()">Ações</button>
+          <button onclick="logout()">Sair</button>
+        </div>
+      `;
+    }
+
+    function showLogin() {
+      app.innerHTML = `
+        <div class="card" style="max-width:420px;margin:40px auto;">
+          <h2>Login</h2>
+          <input id="email" placeholder="E-mail" />
+          <input id="password" type="password" placeholder="Senha" />
+          <button class="primary" onclick="login()">Entrar</button>
+          <p class="muted" style="margin-top:12px;">
+            Login padrão: pastor@distrito.org | Senha: 123456
+          </p>
+        </div>
+      `;
+    }
+
+    function login() {
+      const email = document.getElementById("email").value.trim();
+      const password = document.getElementById("password").value.trim();
+
+      const user = db.users.find(u => u.email === email && u.password === password);
+      if (!user) {
+        alert("Login inválido.");
+        return;
+      }
+
+      localStorage.setItem(SESSION_KEY, email);
+      dashboard();
+    }
+
+    function dashboard() {
+      app.innerHTML = `
+        ${menu()}
+        <div class="stats">
+          <div class="stat">
+            <div class="label">Igrejas</div>
+            <div class="value">${db.igrejas.length}</div>
+          </div>
+          <div class="stat">
+            <div class="label">Membros</div>
+            <div class="value">${db.membros.length}</div>
+          </div>
+          <div class="stat">
+            <div class="label">Agendas</div>
+            <div class="value">${db.agendas.length}</div>
+          </div>
+          <div class="stat">
+            <div class="label">Reuniões</div>
+            <div class="value">${db.reunioes.length}</div>
+          </div>
+          <div class="stat">
+            <div class="label">Visitação</div>
+            <div class="value">${db.visitacoes.length}</div>
+          </div>
+          <div class="stat">
+            <div class="label">Ações</div>
+            <div class="value">${db.acoes.length}</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <h2>Painel</h2>
+          <p class="muted">Sistema simples em HTML para GitHub Pages com armazenamento local no navegador.</p>
+          <div class="divider"></div>
+          <p><strong>Usuário logado:</strong> ${currentUser()}</p>
+        </div>
+      `;
+    }
+
+    function abaIgrejas() {
+      const lista = db.igrejas.map(i => {
+        const membrosIgreja = db.membros.filter(m => m.igrejaId == i.id).length;
+        return `
+          <div class="card">
+            <strong>${i.nome}</strong><br>
+            <span class="muted">Cidade: ${i.cidade || "-"}</span><br>
+            <span class="muted">Ancião: ${i.anciao || "-"}</span><br>
+            <span class="muted">Secretaria: ${i.secretaria || "-"}</span><br>
+            <span class="tag">${membrosIgreja} membro(s)</span>
+            <div class="row-actions">
+              <button class="secondary" onclick="verMembrosIgreja(${i.id})">Ver membros</button>
+              <button class="danger" onclick="excluirIgreja(${i.id})">Excluir</button>
+            </div>
+          </div>
+        `;
+      }).join("");
+
+      app.innerHTML = `
+        ${menu()}
+        <div class="grid">
+          <div class="card">
+            <h2>Nova Igreja</h2>
+            <input id="igreja_nome" placeholder="Nome da igreja" />
+            <input id="igreja_cidade" placeholder="Cidade" />
+            <input id="igreja_anciao" placeholder="Ancião principal" />
+            <input id="igreja_secretaria" placeholder="Secretaria da igreja" />
+            <button class="primary" onclick="salvarIgreja()">Salvar igreja</button>
+          </div>
+          <div>
+            <h2>Lista de Igrejas</h2>
+            ${lista || '<div class="list-empty">Nenhuma igreja cadastrada.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function salvarIgreja() {
+      const nome = document.getElementById("igreja_nome").value.trim();
+      const cidade = document.getElementById("igreja_cidade").value.trim();
+      const anciao = document.getElementById("igreja_anciao").value.trim();
+      const secretaria = document.getElementById("igreja_secretaria").value.trim();
+
+      if (!nome) return alert("Informe o nome da igreja.");
+
+      db.igrejas.push({
+        id: Date.now(),
+        nome,
+        cidade,
+        anciao,
+        secretaria
+      });
+      save();
+      abaIgrejas();
+    }
+
+    function excluirIgreja(id) {
+      const membrosVinculados = db.membros.some(m => m.igrejaId == id);
+      if (membrosVinculados) {
+        alert("Não é possível excluir esta igreja porque há membros vinculados a ela.");
+        return;
+      }
+      db.igrejas = db.igrejas.filter(i => i.id !== id);
+      save();
+      abaIgrejas();
+    }
+
+    function verMembrosIgreja(igrejaId) {
+      const igreja = db.igrejas.find(i => i.id == igrejaId);
+      const membros = db.membros.filter(m => m.igrejaId == igrejaId);
+
+      const lista = membros.map(m => `
+        <div class="card">
+          <strong>${m.nome}</strong><br>
+          <span class="muted">Telefone: ${m.telefone || "-"}</span><br>
+          <span class="muted">Função: ${m.funcao || "-"}</span><br>
+          <span class="muted">Aniversário: ${m.aniversario || "-"}</span>
+        </div>
+      `).join("");
+
+      app.innerHTML = `
+        ${menu()}
+        <button class="secondary" onclick="abaIgrejas()">Voltar</button>
+        <h2 style="margin-top:16px;">Membros de ${igreja ? igreja.nome : "Igreja"}</h2>
+        ${lista || '<div class="list-empty">Nenhum membro vinculado a esta igreja.</div>'}
+      `;
+    }
+
+    function abaMembros() {
+      const lista = db.membros.map(m => `
+        <div class="card">
+          <strong>${m.nome}</strong><br>
+          <span class="muted">Igreja: ${igrejaNomeById(m.igrejaId)}</span><br>
+          <span class="muted">Telefone: ${m.telefone || "-"}</span><br>
+          <span class="muted">Função: ${m.funcao || "-"}</span><br>
+          <span class="muted">Aniversário: ${m.aniversario || "-"}</span>
+          <div class="row-actions">
+            <button class="danger" onclick="excluirItem('membros', ${m.id}, 'abaMembros')">Excluir</button>
+          </div>
+        </div>
+      `).join("");
+
+      app.innerHTML = `
+        ${menu()}
+        <div class="grid">
+          <div class="card">
+            <h2>Novo Membro</h2>
+            <input id="membro_nome" placeholder="Nome completo" />
+            <select id="membro_igreja">
+              <option value="">Selecione a igreja</option>
+              ${selectIgrejasOptions()}
+            </select>
+            <input id="membro_telefone" placeholder="Telefone" />
+            <input id="membro_funcao" placeholder="Função / Ministério" />
+            <input id="membro_aniversario" placeholder="Aniversário (dd/mm)" />
+            <button class="primary" onclick="salvarMembro()">Salvar membro</button>
+          </div>
+          <div>
+            <h2>Lista de Membros</h2>
+            ${lista || '<div class="list-empty">Nenhum membro cadastrado.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function salvarMembro() {
+      const nome = document.getElementById("membro_nome").value.trim();
+      const igrejaId = document.getElementById("membro_igreja").value;
+      const telefone = document.getElementById("membro_telefone").value.trim();
+      const funcao = document.getElementById("membro_funcao").value.trim();
+      const aniversario = document.getElementById("membro_aniversario").value.trim();
+
+      if (!nome) return alert("Informe o nome do membro.");
+      if (!igrejaId) return alert("Selecione a igreja.");
+
+      db.membros.push({
+        id: Date.now(),
+        nome,
+        igrejaId: Number(igrejaId),
+        telefone,
+        funcao,
+        aniversario
+      });
+      save();
+      abaMembros();
+    }
+
+    function abaAgendas() {
+      const lista = db.agendas.map(i => `
+        <div class="card">
+          <strong>${i.titulo}</strong><br>
+          <span class="muted">Igreja: ${igrejaNomeById(i.igrejaId)}</span><br>
+          <span class="muted">Data: ${i.data || "-"}</span><br>
+          <span class="muted">Horário: ${i.horario || "-"}</span><br>
+          <span class="muted">Local: ${i.local || "-"}</span>
+          <div class="row-actions">
+            <button class="danger" onclick="excluirItem('agendas', ${i.id}, 'abaAgendas')">Excluir</button>
+          </div>
+        </div>
+      `).join("");
+
+      app.innerHTML = `
+        ${menu()}
+        <div class="grid">
+          <div class="card">
+            <h2>Nova Agenda</h2>
+            <input id="agenda_titulo" placeholder="Título" />
+            <select id="agenda_igreja">
+              <option value="">Selecione a igreja</option>
+              ${selectIgrejasOptions()}
+            </select>
+            <input id="agenda_data" type="date" />
+            <input id="agenda_horario" type="time" />
+            <input id="agenda_local" placeholder="Local" />
+            <button class="primary" onclick="salvarAgenda()">Salvar agenda</button>
+          </div>
+          <div>
+            <h2>Lista de Agendas</h2>
+            ${lista || '<div class="list-empty">Nenhuma agenda cadastrada.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function salvarAgenda() {
+      const titulo = document.getElementById("agenda_titulo").value.trim();
+      const igrejaId = document.getElementById("agenda_igreja").value;
+      const data = document.getElementById("agenda_data").value.trim();
+      const horario = document.getElementById("agenda_horario").value.trim();
+      const local = document.getElementById("agenda_local").value.trim();
+
+      if (!titulo) return alert("Informe o título da agenda.");
+      if (!igrejaId) return alert("Selecione a igreja.");
+
+      db.agendas.push({
+        id: Date.now(),
+        titulo,
+        igrejaId: Number(igrejaId),
+        data,
+        horario,
+        local
+      });
+      save();
+      abaAgendas();
+    }
+
+    function abaReunioes() {
+      const lista = db.reunioes.map(i => `
+        <div class="card">
+          <strong>${i.tema}</strong><br>
+          <span class="muted">Igreja: ${igrejaNomeById(i.igrejaId)}</span><br>
+          <span class="muted">Data: ${i.data || "-"}</span><br>
+          <span class="muted">Horário: ${i.horario || "-"}</span><br>
+          <span class="muted">Participantes: ${i.participantes || "-"}</span><br>
+          <span class="muted small">Observações: ${i.observacoes || "-"}</span>
+          <div class="row-actions">
+            <button class="danger" onclick="excluirItem('reunioes', ${i.id}, 'abaReunioes')">Excluir</button>
+          </div>
+        </div>
+      `).join("");
+
+      app.innerHTML = `
+        ${menu()}
+        <div class="grid">
+          <div class="card">
+            <h2>Nova Reunião</h2>
+            <input id="reuniao_tema" placeholder="Tema da reunião" />
+            <select id="reuniao_igreja">
+              <option value="">Selecione a igreja</option>
+              ${selectIgrejasOptions()}
+            </select>
+            <input id="reuniao_data" type="date" />
+            <input id="reuniao_horario" type="time" />
+            <input id="reuniao_participantes" placeholder="Participantes" />
+            <textarea id="reuniao_observacoes" placeholder="Observações"></textarea>
+            <button class="primary" onclick="salvarReuniao()">Salvar reunião</button>
+          </div>
+          <div>
+            <h2>Lista de Reuniões</h2>
+            ${lista || '<div class="list-empty">Nenhuma reunião cadastrada.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function salvarReuniao() {
+      const tema = document.getElementById("reuniao_tema").value.trim();
+      const igrejaId = document.getElementById("reuniao_igreja").value;
+      const data = document.getElementById("reuniao_data").value.trim();
+      const horario = document.getElementById("reuniao_horario").value.trim();
+      const participantes = document.getElementById("reuniao_participantes").value.trim();
+      const observacoes = document.getElementById("reuniao_observacoes").value.trim();
+
+      if (!tema) return alert("Informe o tema da reunião.");
+      if (!igrejaId) return alert("Selecione a igreja.");
+
+      db.reunioes.push({
+        id: Date.now(),
+        tema,
+        igrejaId: Number(igrejaId),
+        data,
+        horario,
+        participantes,
+        observacoes
+      });
+      save();
+      abaReunioes();
+    }
+
+    function abaVisitacoes() {
+      const lista = db.visitacoes.map(i => `
+        <div class="card">
+          <strong>${i.pessoa}</strong><br>
+          <span class="muted">Igreja: ${igrejaNomeById(i.igrejaId)}</span><br>
+          <span class="muted">Data: ${i.data || "-"}</span><br>
+          <span class="muted">Tipo: ${i.tipo || "-"}</span><br>
+          <span class="muted">Retorno: ${i.retorno || "-"}</span><br>
+          <span class="muted small">Resumo: ${i.resumo || "-"}</span>
+          <div class="row-actions">
+            <button class="danger" onclick="excluirItem('visitacoes', ${i.id}, 'abaVisitacoes')">Excluir</button>
+          </div>
+        </div>
+      `).join("");
+
+      app.innerHTML = `
+        ${menu()}
+        <div class="grid">
+          <div class="card">
+            <h2>Nova Visitação Pastoral</h2>
+            <input id="visitacao_pessoa" placeholder="Pessoa / família visitada" />
+            <select id="visitacao_igreja">
+              <option value="">Selecione a igreja</option>
+              ${selectIgrejasOptions()}
+            </select>
+            <input id="visitacao_data" type="date" />
+            <input id="visitacao_tipo" placeholder="Tipo de visita" />
+            <input id="visitacao_retorno" type="date" />
+            <textarea id="visitacao_resumo" placeholder="Resumo da visita"></textarea>
+            <button class="primary" onclick="salvarVisitacao()">Salvar visitação</button>
+          </div>
+          <div>
+            <h2>Lista de Visitações</h2>
+            ${lista || '<div class="list-empty">Nenhuma visitação cadastrada.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function salvarVisitacao() {
+      const pessoa = document.getElementById("visitacao_pessoa").value.trim();
+      const igrejaId = document.getElementById("visitacao_igreja").value;
+      const data = document.getElementById("visitacao_data").value.trim();
+      const tipo = document.getElementById("visitacao_tipo").value.trim();
+      const retorno = document.getElementById("visitacao_retorno").value.trim();
+      const resumo = document.getElementById("visitacao_resumo").value.trim();
+
+      if (!pessoa) return alert("Informe a pessoa ou família visitada.");
+      if (!igrejaId) return alert("Selecione a igreja.");
+
+      db.visitacoes.push({
+        id: Date.now(),
+        pessoa,
+        igrejaId: Number(igrejaId),
+        data,
+        tipo,
+        retorno,
+        resumo
+      });
+      save();
+      abaVisitacoes();
+    }
+
+    function abaAcoes() {
+      const lista = db.acoes.map(i => `
+        <div class="card">
+          <strong>${i.titulo}</strong><br>
+          <span class="muted">Igreja: ${igrejaNomeById(i.igrejaId)}</span><br>
+          <span class="muted">Responsável: ${i.responsavel || "-"}</span><br>
+          <span class="muted small">Descrição: ${i.descricao || "-"}</span>
+          <div class="row-actions">
+            <button class="danger" onclick="excluirItem('acoes', ${i.id}, 'abaAcoes')">Excluir</button>
+          </div>
+        </div>
+      `).join("");
+
+      app.innerHTML = `
+        ${menu()}
+        <div class="grid">
+          <div class="card">
+            <h2>Nova Ação</h2>
+            <input id="acao_titulo" placeholder="Título da ação" />
+            <select id="acao_igreja">
+              <option value="">Selecione a igreja</option>
+              ${selectIgrejasOptions()}
+            </select>
+            <input id="acao_responsavel" placeholder="Responsável" />
+            <textarea id="acao_descricao" placeholder="Descrição"></textarea>
+            <button class="primary" onclick="salvarAcao()">Salvar ação</button>
+          </div>
+          <div>
+            <h2>Lista de Ações</h2>
+            ${lista || '<div class="list-empty">Nenhuma ação cadastrada.</div>'}
+          </div>
+        </div>
+      `;
+    }
+
+    function salvarAcao() {
+      const titulo = document.getElementById("acao_titulo").value.trim();
+      const igrejaId = document.getElementById("acao_igreja").value;
+      const responsavel = document.getElementById("acao_responsavel").value.trim();
+      const descricao = document.getElementById("acao_descricao").value.trim();
+
+      if (!titulo) return alert("Informe o título da ação.");
+      if (!igrejaId) return alert("Selecione a igreja.");
+
+      db.acoes.push({
+        id: Date.now(),
+        titulo,
+        igrejaId: Number(igrejaId),
+        responsavel,
+        descricao
+      });
+      save();
+      abaAcoes();
+    }
+
+    function excluirItem(tabela, id, callbackName) {
+      db[tabela] = db[tabela].filter(item => item.id !== id);
+      save();
+      window[callbackName]();
+    }
+
+    if (currentUser()) {
+      dashboard();
+    } else {
+      showLogin();
+    }
+  </script>
+</body>
+</html>
